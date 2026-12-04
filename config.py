@@ -35,7 +35,9 @@ class Config:
     langfuse_host: str
 
     # LLM settings
-    llm_model: str = "llama-3.3-70b-versatile"
+    # Groq retired llama-3.3-70b-versatile (404 model_not_found, checked 4 Dec 2026).
+    # Override with LLM_MODEL in .env; list what your key can use with client.models.list().
+    llm_model: str = os.environ.get("LLM_MODEL", "openai/gpt-oss-120b")
     llm_temperature: float = 0.1
     llm_max_tokens: int = 1500
 

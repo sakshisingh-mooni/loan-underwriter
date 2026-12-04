@@ -10,7 +10,7 @@ pinned: false
 
 # Multi-Agent Loan Underwriting AI
 
-A production-ready loan underwriting pipeline built with **LangGraph**, **Groq LLaMA 3.3-70B**, and **Langfuse observability**. The system routes each application through six specialised agents, pauses for a human credit officer on borderline cases (Human-in-the-Loop), and generates a formal decision letter in both English and Hindi.
+A production-ready loan underwriting pipeline built with **LangGraph**, **Groq** (`openai/gpt-oss-120b`; originally LLaMA 3.3-70B, which Groq has retired), and **Langfuse observability**. The system routes each application through six specialised agents, pauses for a human credit officer on borderline cases (Human-in-the-Loop), and generates a formal decision letter in both English and Hindi.
 
 ---
 
@@ -77,7 +77,7 @@ Applicant Input
 | Layer | Technology |
 |-------|-----------|
 | Orchestration | LangGraph 1.x (StateGraph, conditional edges, interrupt, Command) |
-| LLM | Groq LLaMA 3.3-70B via langchain-groq |
+| LLM | Groq `openai/gpt-oss-120b` via langchain-groq (set `LLM_MODEL` to change; LLaMA 3.3-70B was retired) |
 | ML model | sklearn GradientBoostingRegressor Pipeline |
 | Observability | Langfuse v2 (CallbackHandler, per-run traces) |
 | LLM Evaluation | Deterministic Python checks (Hindi quality), keyword checks (English letter) |
@@ -199,6 +199,8 @@ Three evals run:
 | Explainer Hindi letter | Devanagari ratio + keyword checks | Pass rate | 80% |
 
 The Hindi eval uses deterministic Python checks to verify that the generated letter has ≥30% Devanagari characters (Unicode U+0900–U+097F), contains the correct decision word (अनुमोदित / अस्वीकृत / समीक्षाधीन), and has no unreplaced template placeholders. The `explainer_node` itself runs the same checks at inference time and substitutes a guaranteed-correct fallback template on failure. A name post-processing step replaces `[आपका नाम]`-style placeholders with the actual applicant name before any check runs.
+
+> **Correction (Dec 2026):** the Hindi eval used to score the letter *after* the fallback swap, so it could not fail. It now also reports `model_letter_pass_rate` (the model's own letter, before any fallback) and gates on that. Under the old prompt about half of the model's Hindi letters failed (leftover `[NBFC का नाम]`, `[पता]`, `[नाम]`), and the fallback hid it. The prompts now sign off as "Credit Department" / "ऋण विभाग" with no placeholders, and lines that hold only a placeholder are dropped. On 4 Dec 2026, with `openai/gpt-oss-120b`, 8 of 8 model letters passed (4 runs × 2 cases): a small sample.
 
 Exits with code 1 if any eval falls below threshold — suitable for CI/CD pipelines.
 

@@ -411,12 +411,27 @@ def eval_explainer_hindi() -> dict:
     Replaces LLM-as-judge which was unreliably failing on legitimate
     letters — the model was treating applicant names like 'Arjun Mehta'
     as placeholder text.
+
+    Correction (Dec 2026): explainer_node swaps a failed letter for a fixed
+    fallback template, so checking result["explanation_hi"] alone always
+    passes and says nothing about the model. This eval now also records the
+    verdict on the model's own letter (before any fallback) and gates on that.
     """
-    from agents.explainer import explainer_node, _DECISION_HI
+    import agents.explainer as explainer_mod
+    from agents.explainer import explainer_node, _DECISION_HI, _HINDI_FALLBACK
 
     total_cases = 0
     passed_cases = 0
+    model_passed_cases = 0
     case_results = []
+
+    first_checks = []
+    real_verify = explainer_mod._verify_hindi_quality
+
+    def _recording_verify(letter, decision):
+        ok, why = real_verify(letter, decision)
+        first_checks.append((ok, why))
+        return ok, why
 
     for case in EXPLAINER_CASES:
         logger.info("[Eval Explainer HI] Running case: %s", case["name"])
@@ -427,8 +442,17 @@ def eval_explainer_hindi() -> dict:
         state.setdefault("explanation_hi", "")
         state.setdefault("final_decision", "")
 
-        result = explainer_node(state)
+        first_checks.clear()
+        explainer_mod._verify_hindi_quality = _recording_verify
+        try:
+            result = explainer_node(state)
+        finally:
+            explainer_mod._verify_hindi_quality = real_verify
         letter_hi = result.get("explanation_hi", "")
+        model_ok, model_why = first_checks[0] if first_checks else (False, "check not run")
+        used_fallback = letter_hi in _HINDI_FALLBACK.values()
+        if model_ok:
+            model_passed_cases += 1
 
         # ── Check 1: Devanagari character ratio ──────────────────────────
         non_ws = [c for c in letter_hi if not c.isspace()]
@@ -468,23 +492,30 @@ def eval_explainer_hindi() -> dict:
 
         case_results.append({
             "name": case["name"],
+            "model_letter_passed": model_ok,
+            "model_letter_reason": model_why,
+            "fallback_used": used_fallback,
             "letter_hi_snippet": letter_hi[:200] + "..." if len(letter_hi) > 200 else letter_hi,
             "verdict": verdict,
             "reasons": reasons,
         })
 
     pass_rate = passed_cases / total_cases if total_cases > 0 else 0.0
-    passed_threshold = pass_rate >= THRESHOLDS["explainer_hi_judge_pass_rate"]
+    model_pass_rate = model_passed_cases / total_cases if total_cases > 0 else 0.0
+    # Gate on the model's own letters: the final letters pass by construction.
+    passed_threshold = model_pass_rate >= THRESHOLDS["explainer_hi_judge_pass_rate"]
 
     logger.info(
-        "[Eval Explainer HI] hi_check_pass_rate=%.2f (%d/%d) threshold=%.2f → %s",
-        pass_rate, passed_cases, total_cases,
+        "[Eval Explainer HI] model_letter_pass_rate=%.2f (%d/%d), final_letter_pass_rate=%.2f "
+        "(after fallback) threshold=%.2f → %s",
+        model_pass_rate, model_passed_cases, total_cases, pass_rate,
         THRESHOLDS["explainer_hi_judge_pass_rate"],
         "PASS" if passed_threshold else "FAIL",
     )
 
     return {
         "eval": "explainer_hindi",
+        "model_letter_pass_rate": round(model_pass_rate, 4),
         "judge_pass_rate": round(pass_rate, 4),
         "passed_threshold": passed_threshold,
         "threshold": THRESHOLDS["explainer_hi_judge_pass_rate"],

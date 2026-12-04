@@ -95,7 +95,7 @@ _EXPLAINER_PROMPT_EN = """You are a senior credit officer at an Indian NBFC writ
 
 APPLICANT: {name}
 DECISION: {decision}
-LOAN REQUESTED: ₹{loan_amount:,.0f} for {purpose}
+LOAN REQUESTED: ₹{loan_amount} for {purpose}
 REASONS: {reasons}
 
 Write a formal but empathetic English letter (150–200 words) that:
@@ -105,7 +105,9 @@ Write a formal but empathetic English letter (150–200 words) that:
   FOIR) — do not paraphrase or substitute these terms with generic alternatives
 - For Approve: mentions next steps (document verification, disbursement timeline)
 - For Reject: provides specific improvement advice (e.g. "improve CIBIL score to 700+")
-- Ends with contact information and a courteous closing
+- Ends with a courteous closing, signed "Credit Department"
+- Contains NO square-bracket placeholders such as [Company Name], [Address] or [Phone]:
+  if a detail is not given above, leave it out
 
 Return ONLY the letter text, no JSON, no preamble."""
 
@@ -113,7 +115,7 @@ _EXPLAINER_PROMPT_HI = """आप एक भारतीय NBFC में वर
 
 आवेदक: {name}
 निर्णय: {decision_hi}
-अनुरोधित ऋण: ₹{loan_amount:,.0f} ({purpose} के लिए)
+अनुरोधित ऋण: ₹{loan_amount} ({purpose} के लिए)
 निर्णय के मुख्य कारण (इन्हें हिंदी में समझाएं): {reasons}
 
 एक औपचारिक हिंदी पत्र लिखें (100–150 शब्द) जो:
@@ -122,7 +124,8 @@ _EXPLAINER_PROMPT_HI = """आप एक भारतीय NBFC में वर
 - प्रत्येक कारण को ऊपर दिए गए तकनीकी शब्दों (जैसे CIBIL स्कोर, FOIR) का उपयोग करते हुए समझाए
 - अनुमोदन के लिए: अगले चरण बताए (दस्तावेज़ सत्यापन, वितरण समयसीमा)
 - अस्वीकृति के लिए: सुधार की विशिष्ट सलाह दे
-- विनम्र समापन के साथ समाप्त हो
+- विनम्र समापन के साथ समाप्त हो, और अंत में हस्ताक्षर "ऋण विभाग" हो
+- कोई भी [ ] वाला placeholder न हो, जैसे [NBFC का नाम], [पता], [फ़ोन] — जो जानकारी ऊपर नहीं दी गई, उसे छोड़ दें
 
 केवल पत्र का पाठ लौटाएं, JSON या प्रस्तावना नहीं।"""
 
@@ -155,6 +158,22 @@ _HINDI_FALLBACK = {
         "धन्यवाद।\n— ऋण विभाग"
     ),
 }
+
+
+def _format_inr(amount: float) -> str:
+    """Indian digit grouping: 5000000 -> "50,00,000" (lakh/crore), not "5,000,000"."""
+    n = int(round(amount))
+    sign, s = ("-" if n < 0 else ""), str(abs(n))
+    if len(s) <= 3:
+        return sign + s
+    head, tail = s[:-3], s[-3:]
+    groups = []
+    while len(head) > 2:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    if head:
+        groups.insert(0, head)
+    return sign + ",".join(groups) + "," + tail
 
 
 def _verify_hindi_quality(letter_hi: str, decision: str) -> tuple[bool, str]:
@@ -256,7 +275,7 @@ def explainer_node(state: UnderwritingState) -> dict:
     prompt_en = _EXPLAINER_PROMPT_EN.format(
         name=state["applicant_name"],
         decision=final_decision,
-        loan_amount=state["loan_amount_requested"],
+        loan_amount=_format_inr(state["loan_amount_requested"]),
         purpose=state.get("loan_purpose", "General"),
         reasons=reasons_text,
     )
@@ -264,7 +283,7 @@ def explainer_node(state: UnderwritingState) -> dict:
     prompt_hi = _EXPLAINER_PROMPT_HI.format(
         name=state["applicant_name"],
         decision_hi=_DECISION_HI.get(final_decision, final_decision),
-        loan_amount=state["loan_amount_requested"],
+        loan_amount=_format_inr(state["loan_amount_requested"]),
         purpose=state.get("loan_purpose", "सामान्य"),
         reasons=reasons_text,
     )
@@ -324,6 +343,13 @@ def explainer_node(state: UnderwritingState) -> dict:
             applicant_name,
         )
         letter_hi = cleaned_hi
+
+    # Lines that hold nothing but a placeholder (e.g. "[पता]" or "[NBFC का नाम]" in the
+    # sign-off block) are dropped: there is no lender name or address to put there.
+    # A placeholder inside a sentence is left in, so the quality check still catches it.
+    _placeholder_line = re.compile(r"^[ \t]*\[[^\]\n]{1,40}\][ \t,.:]*$\n?", flags=re.MULTILINE)
+    letter_hi = _placeholder_line.sub("", letter_hi).strip()
+    letter_en = _placeholder_line.sub("", letter_en).strip()
 
     logger.info(
         "[Explainer] Letters generated concurrently. EN=%d chars, HI=%d chars",

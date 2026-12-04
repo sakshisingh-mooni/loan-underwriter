@@ -57,7 +57,7 @@ st.set_page_config(
 
 st.title("🏦 Multi-Agent Loan Underwriting Assistant")
 st.caption(
-    "LangGraph · Groq LLaMA 3.3-70B · Langfuse Observability · Human-in-the-Loop"
+    f"LangGraph · Groq {cfg.llm_model} · Langfuse Observability · Human-in-the-Loop"
 )
 
 

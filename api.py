@@ -121,7 +121,7 @@ app = FastAPI(
     title="Loan Underwriting AI",
     description=(
         "Multi-agent loan underwriting pipeline built with LangGraph, "
-        "Groq LLaMA 3.3-70B, and sklearn GradientBoostingRegressor. "
+        "Groq (openai/gpt-oss-120b by default), and sklearn GradientBoostingRegressor. "
         "Supports Human-in-the-Loop (HITL) for borderline Refer cases."
     ),
     version="1.0.0",

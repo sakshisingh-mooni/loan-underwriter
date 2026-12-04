@@ -38,6 +38,7 @@ from langchain_core.messages import HumanMessage
 
 from state import UnderwritingState
 from utils.llm import get_llm
+from utils.money import format_inr
 
 logger = logging.getLogger(__name__)
 
@@ -229,7 +230,7 @@ def document_parser_node(state: UnderwritingState) -> dict:
 Extract structured financial information from the document text below.
 
 APPLICANT: {state["applicant_name"]}
-DECLARED ANNUAL INCOME: ₹{state["annual_income"]:,.0f}
+DECLARED ANNUAL INCOME: ₹{format_inr(state["annual_income"])}
 DOCUMENT TEXT:
 {document_text[:4000]}
 

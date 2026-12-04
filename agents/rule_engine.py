@@ -38,6 +38,7 @@ import logging
 
 from state import UnderwritingState
 from config import cfg
+from utils.money import format_inr
 
 logger = logging.getLogger(__name__)
 
@@ -113,10 +114,10 @@ def rule_engine_node(state: UnderwritingState) -> dict:
     if foir > cfg.max_foir:
         flags.append(
             f"FOIR {foir:.1%} exceeds maximum {cfg.max_foir:.0%}. "
-            f"Total monthly obligations ₹{total_obligations:,.0f} "
-            f"(existing ₹{state['existing_obligations']:,.0f} + "
-            f"estimated new EMI ₹{estimated_new_emi:,.0f}) "
-            f"against monthly income ₹{monthly_income:,.0f}."
+            f"Total monthly obligations ₹{format_inr(total_obligations)} "
+            f"(existing ₹{format_inr(state['existing_obligations'])} + "
+            f"estimated new EMI ₹{format_inr(estimated_new_emi)}) "
+            f"against monthly income ₹{format_inr(monthly_income)}."
         )
 
     # ── Rule 2: Loan-to-income ratio ──────────────────────────────────────
@@ -124,8 +125,8 @@ def rule_engine_node(state: UnderwritingState) -> dict:
         flags.append(
             f"Loan-to-income ratio {loan_to_income:.1f}× exceeds maximum "
             f"{cfg.max_loan_to_income_ratio:.0f}×. "
-            f"Requested ₹{state['loan_amount_requested']:,.0f} against "
-            f"annual income ₹{verified_income:,.0f}."
+            f"Requested ₹{format_inr(state['loan_amount_requested'])} against "
+            f"annual income ₹{format_inr(verified_income)}."
         )
 
     # ── Rule 3: CIBIL score ───────────────────────────────────────────────
@@ -157,8 +158,8 @@ def rule_engine_node(state: UnderwritingState) -> dict:
     parsed_liabilities = state.get("parsed_liabilities", 0.0)
     if parsed_liabilities > 0 and parsed_liabilities > parsed_assets * 1.5:
         flags.append(
-            f"Declared liabilities (₹{parsed_liabilities:,.0f}) significantly "
-            f"exceed assets (₹{parsed_assets:,.0f}). "
+            f"Declared liabilities (₹{format_inr(parsed_liabilities)}) significantly "
+            f"exceed assets (₹{format_inr(parsed_assets)}). "
             f"Negative net worth is a high-risk indicator."
         )
 

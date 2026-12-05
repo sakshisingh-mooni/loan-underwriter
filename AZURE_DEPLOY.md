@@ -1,5 +1,7 @@
 # Azure Deployment Guide — Loan Underwriting AI
 
+> **Status:** a guide only. This setup was never deployed or tested on Azure. The live demo runs on [Hugging Face Spaces](https://huggingface.co/spaces/Sakshisingh2710/loan-underwriter) with `MemorySaver`.
+
 ## Prerequisites
 - Azure CLI installed and logged in (`az login`)
 - Python 3.11 virtual environment working locally

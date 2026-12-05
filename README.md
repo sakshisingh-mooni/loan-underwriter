@@ -10,7 +10,9 @@ pinned: false
 
 # Multi-Agent Loan Underwriting AI
 
-A production-ready loan underwriting pipeline built with **LangGraph**, **Groq** (`openai/gpt-oss-120b`; originally LLaMA 3.3-70B, which Groq has retired), and **Langfuse observability**. The system routes each application through six specialised agents, pauses for a human credit officer on borderline cases (Human-in-the-Loop), and generates a formal decision letter in both English and Hindi.
+A multi-agent loan underwriting pipeline built with **LangGraph**, **Groq** (`openai/gpt-oss-120b`; originally LLaMA 3.3-70B, which Groq has retired), and **Langfuse observability**. The system routes each application through six specialised agents, pauses for a human credit officer on borderline cases (Human-in-the-Loop), and generates a formal decision letter in both English and Hindi.
+
+**Live demo:** [Hugging Face Space](https://huggingface.co/spaces/Sakshisingh2710/loan-underwriter) (Streamlit, free CPU tier; it can take a minute to wake up). Try the three sample applicants in the sidebar.
 
 ---
 
@@ -21,7 +23,7 @@ Applicant Input
       │
       ▼
 ┌─────────────────────────────────────────────────────────────┐
-│  LangGraph Graph (StateGraph + PostgresSaver checkpointer)  │
+│  LangGraph Graph (StateGraph + MemorySaver checkpointer)    │
 │                                                             │
 │  [1] Document Parser  →  PyMuPDF extraction + LLM parse    │
 │          │                                                  │
@@ -50,7 +52,7 @@ Applicant Input
 
 **Non-linear routing:** The graph is not a strict pipeline. After Agent 1 (Document Parser), a conditional edge checks `doc_confidence`. If confidence is below 0.4 and the parser has run fewer than 2 times, the graph re-routes back to Agent 1 for a retry. After 2 attempts (or once confidence is sufficient), it always proceeds to Agent 2. This demonstrates LangGraph's `add_conditional_edges` API and ensures the graph always terminates.
 
-**Checkpointer:** `MemorySaver` in development, `PostgresSaver` (Azure PostgreSQL) in production. PostgresSaver ensures HITL checkpoints survive container restarts on Azure App Service.
+**Checkpointer:** the live demo uses `MemorySaver`, so a case waiting for review is lost if the Space restarts. Setting `APP_ENV=production` and `DATABASE_URL` switches the graph to `PostgresSaver`, which would keep HITL pauses across restarts. That Postgres setup is written but has not been deployed.
 
 ---
 ## Screenshots
@@ -84,8 +86,8 @@ Applicant Input
 | PDF extraction | PyMuPDF via langchain-community PyMuPDFLoader |
 | Frontend | Streamlit |
 | REST API | FastAPI + uvicorn |
-| Production DB | Azure PostgreSQL Flexible Server (psycopg3 + psycopg-pool) |
-| Deployment | Azure App Service B2 (Linux, Python 3.11) |
+| Checkpointer | `MemorySaver` (live demo); optional `PostgresSaver` for a Postgres database (psycopg3 + psycopg-pool), not deployed |
+| Deployment | Hugging Face Spaces (Docker, free CPU tier). `AZURE_DEPLOY.md` is an Azure App Service guide that was never deployed |
 
 ---
 
@@ -156,7 +158,7 @@ When the Decision Engine classifies a case as **Refer**, the graph pauses via La
 
 This pattern uses the official LangGraph interrupt/resume API as documented at [langchain-ai.github.io/langgraph/concepts/human_in_the_loop](https://langchain-ai.github.io/langgraph/concepts/human_in_the_loop/).
 
-In production (Azure), `PostgresSaver` persists checkpoints so the HITL pause survives container restarts and cold starts. In development, `MemorySaver` is used — no database required.
+The live demo and local runs use `MemorySaver`, so no database is needed, but a pending review does not survive a restart. With `APP_ENV=production` and a `DATABASE_URL`, the graph uses `PostgresSaver` instead, so the pause would survive restarts and cold starts. That configuration has not been deployed.
 
 ---
 
@@ -267,7 +269,7 @@ loan_underwriter/
 ├── config.py                 # Lazy singleton config (no import-time side effects)
 ├── train_model.py            # One-time model training script
 ├── conftest.py               # pytest root configuration
-├── startup.sh                # Azure App Service startup command
+├── startup.sh                # Azure App Service startup command (from AZURE_DEPLOY.md; not deployed)
 ├── requirements.txt
 ├── .env.example
 ```

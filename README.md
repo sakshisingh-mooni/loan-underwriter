@@ -10,6 +10,8 @@ pinned: false
 
 # Multi-Agent Loan Underwriting AI
 
+[![tests](https://github.com/sakshisingh-mooni/loan-underwriter/actions/workflows/tests.yml/badge.svg)](https://github.com/sakshisingh-mooni/loan-underwriter/actions/workflows/tests.yml)
+
 A multi-agent loan underwriting pipeline built with **LangGraph**, **Groq** (`openai/gpt-oss-120b`; originally LLaMA 3.3-70B, which Groq has retired), and **Langfuse observability**. The system routes each application through six specialised agents, pauses for a human credit officer on borderline cases (Human-in-the-Loop), and generates a formal decision letter in both English and Hindi.
 
 **Live demo:** [Hugging Face Space](https://huggingface.co/spaces/Sakshisingh2710/loan-underwriter) (Streamlit, free CPU tier; it can take a minute to wake up). Try the three sample applicants in the sidebar.
@@ -235,6 +237,16 @@ curl -X POST http://localhost:8080/underwrite \
        "employment_type":"Salaried","existing_obligations":10000,
        "document_text":"Salary cert: Arjun Mehta, CTC 12L","cibil_score_override":760}'
 ```
+
+---
+
+## Limitations
+
+- **The credit bureau is simulated.** `agents/bureau_fetcher.py` derives the CIBIL-style score, active loans and payment history from an MD5 hash of the applicant's name plus a small income adjustment. No real bureau is called.
+- **The risk model is trained on synthetic data.** `train_model.py` generates 10,000 applicants whose risk is a weighted sum of the inputs plus Gaussian noise, and the model learns that formula back. Its scores show the pipeline working end to end; they say nothing about real default rates.
+- **A pending review is lost on restart.** The live demo uses `MemorySaver`, so a case waiting for a credit officer disappears if the Space restarts. The Postgres checkpointer is written but not deployed.
+- **The LLM evals are small.** The Hindi letter check passed 8 of 8 model letters on 4 Dec 2026 (4 runs × 2 cases), and the English letter is checked by keywords only.
+- **CI runs the unit tests only.** The 20 tests cover the rule engine and decision engine. The LLM agents are checked by `evals/eval_llm_agents.py`, which needs API keys and makes real LLM calls, so it is run by hand.
 
 ---
 

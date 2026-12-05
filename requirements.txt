@@ -14,7 +14,7 @@ langgraph>=1.0.0,<2.0.0
 # PyMuPDFLoader in langchain-community wraps this library.
 pymupdf>=1.23.0
  
-# ── Checkpointer — PostgreSQL (production / Azure) ────────────────────────────
+# ── Checkpointer — PostgreSQL (optional; not deployed) ────────────────────────────
 # Only needed when APP_ENV=production and DATABASE_URL is set.
 langgraph-checkpoint-postgres>=2.0.0,<4.0.0
 psycopg[binary]>=3.1.0
